@@ -51,3 +51,14 @@ python3 -m http.server 8000
 ### অনলাইনে তোলা (GitHub Pages)
 
 রিপোজিটরির **Settings → Pages → Branch**-এ ব্রাঞ্চ ও `/ (root)` বেছে Save করুন। কিছুক্ষণ পর `https://<username>.github.io/jibonkhata/`-এ অ্যাপ খুলবে।
+
+## মোবাইলের অ্যাপ-ব্যবহার নিজে থেকে রেকর্ড (Android)
+
+ওয়েব অ্যাপ ফোনের অন্য অ্যাপের তথ্য পড়তে পারে না, তাই এর জন্য ছোট একটি সঙ্গী অ্যাপ আছে: **জীবনখাতা সময়** (`android/`)।
+
+1. Supabase-এর SQL Editor-এ `supabase/usage.sql` চালান (একবারই)।
+2. ফোনে [সর্বশেষ APK](https://github.com/Mamunurbangla/jibonkhata/releases/download/android-latest/jibonkhata-somoy.apk) নামিয়ে ইনস্টল করুন।
+3. জীবনখাতার একই ইমেইল-পাসওয়ার্ডে লগইন করুন, "Usage access" অনুমতি দিন, ব্যাটারি অপ্টিমাইজেশন বন্ধ রাখুন।
+4. ফোন প্রতি ১৫ মিনিটে Supabase-এর `jk_usage` টেবিলে পাঠায়; ওয়েব অ্যাপের **মোবাইল সময়** পাতায় রিপোর্ট দেখুন।
+
+`android/` বদলালে GitHub Actions নিজে থেকে নতুন APK বানিয়ে `android-latest` রিলিজে রাখে। iPhone-এ Apple এমন তথ্য অন্য অ্যাপকে দেয় না, তাই এটি শুধু Android-এ চলে।
