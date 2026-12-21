@@ -4,6 +4,6 @@
    কখনোই service_role / secret key এখানে দেবেন না।
    দুটি ঘর ফাঁকা থাকলে অ্যাপ আগের মতো শুধু এই ব্রাউজারে ডেটা রাখবে। */
 window.JK_SUPABASE = {
-  url: '',      // যেমন: 'https://abcdefghijkl.supabase.co'
+  url: 'https://atuqaeoemawnvtuoaorg.supabase.co',
   anonKey: ''   // যেমন: 'eyJhbGciOi...' বা 'sb_publishable_...'
 };
