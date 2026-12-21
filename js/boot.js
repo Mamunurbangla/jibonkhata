@@ -20,6 +20,13 @@ async function startApp() {
   route(); resetIdle();
   if (st === 'empty') setTimeout(() => openModal('জীবনখাতায় স্বাগতম', `<p>আপনার টাকা, সময়, কাজ, অভ্যাস আর মন: সব এক জায়গায়।</p><ol><li>প্রথমে <b>লেনদেন</b> পাতায় অ্যাকাউন্টগুলোর শুরুর ব্যালেন্স ঠিক করুন।</li><li>প্রতিদিন খরচ লিখুন, আর "প্রয়োজন / চাহিদা / অপচয়" বাছুন।</li><li><b>অভ্যাস</b> আর <b>কাজ</b> যোগ করুন, দিনে একবার মুড লিখুন।</li><li><b>সেটিং ও নিরাপত্তা</b> থেকে পিন চালু করুন।</li></ol><p class="muted small">${Store.mode === 'db' ? 'ডেটা আপনার Claude অ্যাকাউন্টের ব্যক্তিগত অংশে থাকে, অন্য কেউ দেখতে পায় না, আর যেকোনো ডিভাইস থেকে একই ডেটা পাবেন।' : Store.mode === 'supa' ? 'ডেটা আপনার নিজের Supabase ডেটাবেসে থাকে, শুধু আপনার লগইনে খোলে, আর যেকোনো ডিভাইস থেকে একই ডেটা পাবেন।' : 'এখন ডেটা শুধু এই ব্রাউজারে থাকবে। নিয়মিত ব্যাকআপ নিন।'}</p><div class="mfoot"><button class="acc" data-act="closeModal">শুরু করি</button></div>`), 300);
 }
+ACT.logout = async () => {
+  if (!confirm('লগআউট করবেন? এই ডিভাইসে রাখা কপি মুছে যাবে, ডেটা Supabase-এ নিরাপদ থাকবে।')) return;
+  if (dirty.size || saving) { toast('আগে সংরক্ষণ শেষ হোক, একটু পরে চেষ্টা করুন'); flush(); return; }
+  try { await Store.supa.auth.signOut(); } catch (e) { console.warn(e); }
+  try { localStorage.removeItem(Store.cacheKey()); localStorage.removeItem('jk-supa-user'); } catch (e) {}
+  location.hash = ''; location.reload();
+};
 ACT.goProj = () => { TASKV = 'proj'; if (location.hash === '#tasks') render(); else location.hash = 'tasks'; };
 (async () => {
   $('#bootMsg').textContent = 'আপনার ডেটা লোড হচ্ছে…';
@@ -32,5 +39,5 @@ ACT.goProj = () => { TASKV = 'proj'; if (location.hash === '#tasks') render(); e
       $('#retry').onclick = () => { $('#main').innerHTML = '<div class="boot"><p>আবার চেষ্টা হচ্ছে…</p></div>'; go(); };
     }
   };
-  go();
+  if (Store.needLogin) showLogin(go); else go();
 })();

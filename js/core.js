@@ -106,9 +106,14 @@ const Cry = {
   recoveryCode() { const A = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789'; const r = rnd(20); let c = ''; for (let i = 0; i < 20; i++) { c += A[r[i] % 32]; if (i % 5 === 4 && i < 19) c += '-'; } return c; }
 };
 
-/* ===== সংরক্ষণ: Claude ব্যক্তিগত ডেটাবেস, না পেলে এই ব্রাউজার ===== */
+/* ===== সংরক্ষণ: Claude ব্যক্তিগত ডেটাবেস, নয়তো Supabase, নয়তো এই ব্রাউজার ===== */
+const SUPA_TABLE = 'jk_data';
+const supaCfg = () => { const c = window.JK_SUPABASE || {}; return c.url && c.anonKey ? c : null; };
+function loadScript(src) {
+  return new Promise((res, rej) => { const s = document.createElement('script'); s.src = src; s.onload = res; s.onerror = () => rej(new Error('script ' + src)); document.head.appendChild(s); });
+}
 const Store = {
-  mode: 'local', db: null, uid: null, chains: {},
+  mode: 'local', db: null, uid: null, chains: {}, supa: null, email: '', offline: false, needLogin: false,
   async init() {
     try {
       const c = window.claude;
@@ -117,14 +122,69 @@ const Store = {
         const db = await Promise.race([c.use('db'), to(20000)]);
         const user = db && await Promise.race([c.use('user'), to(10000)]);
         const id = user && await Promise.race([user.id(), to(10000)]);
-        if (db && id) { this.db = db; this.uid = id; this.mode = 'db'; }
+        if (db && id) { this.db = db; this.uid = id; this.mode = 'db'; return; }
       }
     } catch (e) { console.warn(e); }
+    const cfg = supaCfg();
+    if (!cfg) return;
+    try {
+      if (!window.supabase) await loadScript(cfg.sdk || 'https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.121.0/dist/umd/supabase.js');
+      this.supa = window.supabase.createClient(cfg.url, cfg.anonKey, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}});
+      this.mode = 'supa';
+      const {data} = await this.supa.auth.getSession();
+      if (data && data.session) this.setUser(data.session.user); else this.needLogin = true;
+    } catch (e) {
+      // নেট নেই বা SDK আসেনি: আগে লগইন করা থাকলে এই ডিভাইসের কপি দেখাই
+      console.warn(e);
+      const last = this.cacheUser();
+      if (last) { this.mode = 'supa'; this.uid = last.id; this.email = last.email; this.offline = true; }
+    }
   },
+  setUser(u) { this.uid = u.id; this.email = u.email || ''; this.needLogin = false; try { localStorage.setItem('jk-supa-user', JSON.stringify({id: u.id, email: this.email})); } catch (e) {} },
+  cacheUser() { try { return JSON.parse(localStorage.getItem('jk-supa-user') || 'null'); } catch (e) { return null; } },
+  cacheKey() { return 'jk-supa-' + this.uid; },
+  cGet() { try { return JSON.parse(localStorage.getItem(this.cacheKey()) || '{}'); } catch (e) { return {}; } },
+  cSet(o) { try { localStorage.setItem(this.cacheKey(), JSON.stringify(o)); } catch (e) {} },
   col() { return this.db.collection('data/users/' + this.uid); },
   lsGet() { try { return JSON.parse(localStorage.getItem('jk-data') || '{}'); } catch (e) { return {}; } },
   lsSet(o) { try { localStorage.setItem('jk-data', JSON.stringify(o)); } catch (e) { toast('এই ব্রাউজারে জায়গা নেই, ব্যাকআপ নিন'); } },
-  all() {
+  async supaAll() {
+    if (!this.supa || !navigator.onLine) throw {code: 'offline'};
+    const rows = [], step = 500;
+    for (let from = 0; ; from += step) {
+      const {data, error} = await this.supa.from(SUPA_TABLE).select('id,data').order('id').range(from, from + step - 1);
+      if (error) throw error;
+      rows.push(...data);
+      if (data.length < step) break;
+    }
+    return rows.map(r => [r.id, r.data]);
+  },
+  async supaPut(id, v) {
+    const {error} = await this.supa.from(SUPA_TABLE).upsert({user_id: this.uid, id, data: v, updated_at: new Date().toISOString()}, {onConflict: 'user_id,id'});
+    if (error) throw error;
+  },
+  async supaDel(id) {
+    const {error} = await this.supa.from(SUPA_TABLE).delete().eq('user_id', this.uid).eq('id', id);
+    if (error) throw error;
+  },
+  async all() {
+    if (this.mode === 'supa') {
+      try {
+        let docs = await this.supaAll();
+        // প্রথমবার: সার্ভার ফাঁকা আর এই ব্রাউজারে আগের ডেটা থাকলে তুলে দিই
+        if (!docs.length) {
+          const old = Object.entries(this.lsGet());
+          if (old.length) { for (const [id, v] of old) await this.supaPut(id, v); docs = old; setTimeout(() => toast('এই ব্রাউজারের আগের ডেটা Supabase-এ তোলা হলো'), 1200); }
+        }
+        this.offline = false; this.cSet(Object.fromEntries(docs));
+        return docs;
+      } catch (e) {
+        console.warn(e);
+        const cache = Object.entries(this.cGet());
+        if (cache.length) { this.offline = true; return cache; }
+        throw e;
+      }
+    }
     if (this.mode !== 'db') return Promise.resolve(Object.entries(this.lsGet()));
     return new Promise((res, rej) => {
       let last = null, un = null;
@@ -136,15 +196,53 @@ const Store = {
     });
   },
   put(id, v) {
+    if (this.mode === 'supa') {
+      const c = this.cGet(); c[id] = v; this.cSet(c);
+      return (this.chains[id] = (this.chains[id] || Promise.resolve()).catch(() => {}).then(() => this.supaPut(id, v)));
+    }
     if (this.mode !== 'db') { const o = this.lsGet(); o[id] = v; this.lsSet(o); return Promise.resolve(); }
     const run = () => this.col().doc(id).set(v).catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 800 + Math.random()*800)).then(() => this.col().doc(id).set(v)); throw e; });
     return (this.chains[id] = (this.chains[id] || Promise.resolve()).catch(() => {}).then(run));
   },
   del(id) {
+    if (this.mode === 'supa') {
+      const c = this.cGet(); delete c[id]; this.cSet(c);
+      return (this.chains[id] = (this.chains[id] || Promise.resolve()).catch(() => {}).then(() => this.supaDel(id)));
+    }
     if (this.mode !== 'db') { const o = this.lsGet(); delete o[id]; this.lsSet(o); return Promise.resolve(); }
     return (this.chains[id] = (this.chains[id] || Promise.resolve()).catch(() => {}).then(() => this.col().doc(id).delete()));
   }
 };
+
+/* ===== Supabase লগইন ===== */
+function showLogin(onDone, signup = false, msg = '') {
+  const L = $('#lock'); L.hidden = false;
+  L.innerHTML = `<form class="lbox login" id="lgF"><div class="brand" style="margin-bottom:24px"><span class="mark"></span>জীবনখাতা</div>
+  <h1 style="margin-bottom:14px">${signup ? 'নতুন অ্যাকাউন্ট' : 'লগইন'}</h1>
+  <input id="lgE" type="email" autocomplete="email" placeholder="ইমেইল" aria-label="ইমেইল" required>
+  <input id="lgP" type="password" autocomplete="${signup ? 'new-password' : 'current-password'}" placeholder="পাসওয়ার্ড (কমপক্ষে ৬ অক্ষর)" aria-label="পাসওয়ার্ড" minlength="6" required style="margin-top:10px">
+  <p id="lgMsg" class="muted" style="min-height:1.6em;margin:10px 0">${esc(msg)}</p>
+  <button class="acc" type="submit" style="width:100%">${signup ? 'অ্যাকাউন্ট খুলুন' : 'লগইন'}</button>
+  <p style="margin-top:16px"><button type="button" class="ghost" style="color:var(--bg)" id="lgAlt">${signup ? 'আগে থেকে অ্যাকাউন্ট আছে? লগইন' : 'নতুন? অ্যাকাউন্ট খুলুন'}</button></p></form>`;
+  $('#lgE').focus();
+  $('#lgAlt').onclick = () => showLogin(onDone, !signup);
+  $('#lgF').onsubmit = async e => {
+    e.preventDefault();
+    const email = $('#lgE').value.trim(), password = $('#lgP').value, m = $('#lgMsg');
+    m.textContent = 'অপেক্ষা করুন…';
+    try {
+      const r = signup ? await Store.supa.auth.signUp({email, password, options: {emailRedirectTo: location.origin + location.pathname}})
+                       : await Store.supa.auth.signInWithPassword({email, password});
+      if (r.error) throw r.error;
+      if (!r.data.session) { showLogin(onDone, false, 'ইমেইলে একটি লিংক গেছে। সেটিতে ক্লিক করে নিশ্চিত করুন, তারপর এখানে লগইন করুন।'); return; }
+      Store.setUser(r.data.session.user); L.hidden = true; L.innerHTML = ''; onDone();
+    } catch (err) {
+      console.warn(err);
+      const t = String(err && err.message || '');
+      m.textContent = /invalid login/i.test(t) ? 'ইমেইল বা পাসওয়ার্ড ভুল' : /not confirmed/i.test(t) ? 'ইমেইল এখনো নিশ্চিত করা হয়নি, ইনবক্স দেখুন' : /already registered/i.test(t) ? 'এই ইমেইলে আগেই অ্যাকাউন্ট আছে, লগইন করুন' : !navigator.onLine ? 'ইন্টারনেট সংযোগ নেই' : 'হয়নি: ' + t;
+    }
+  };
+}
 
 function storeLabel() {
   if (Store.mode === 'db') return 'আপনার Claude অ্যাকাউন্টের ব্যক্তিগত ডেটাবেসে (সব ডিভাইসে একই)';
