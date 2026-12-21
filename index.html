@@ -1,0 +1,37 @@
+<!DOCTYPE html>
+<html lang="bn">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>জীবনখাতা</title>
+<meta name="claude:search" content="জীবনখাতা: ব্যক্তিগত আয়-ব্যয়, বাজেট, ধার-দেনা, সঞ্চয়, কাজ, সময়, অভ্যাস, মুড আর জীবনের লক্ষ্য একসাথে রাখার বাংলা অ্যাপ। হিসাব লেখা, বাজেট বানানো, টাইমার চালানো, অভ্যাস টিক দেওয়া আর মাসিক রিপোর্ট দেখা যায়। সাদা-কালো নকশায় হলুদ চিহ্ন। স্কাউট ফান্ডের বিল-ভাউচার আর উৎসে ভ্যাট-আয়কর কর্তনের হিসাবও আছে। মানি ম্যানেজার, বাজেট ট্র্যাকার, টু-ডু, হ্যাবিট ট্র্যাকার আর ডায়েরির মিলিত রূপ।">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Hanken+Grotesk:wght@400;500;700&family=Hind+Siliguri:wght@400;500;600;700&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header id="top">
+  <a href="#home" class="brand"><span class="mark"></span>জীবনখাতা</a>
+  <div class="topr">
+    <button id="bell" class="ghost" data-act="alerts" aria-label="সতর্কবার্তা">সতর্কবার্তা <b id="bellN"></b></button>
+    <button id="lockBtn" class="ghost" data-act="lockNow" hidden>লক</button>
+  </div>
+</header>
+<div id="shell">
+  <nav id="side"></nav>
+  <main id="main"><div class="boot"><p>জীবনখাতা খুলছে…</p><p class="muted" id="bootMsg">আপনার ডেটা লোড হচ্ছে</p></div></main>
+</div>
+<nav id="bottom"></nav>
+<button id="fab" data-act="newTx" aria-label="নতুন লেনদেন" hidden>+</button>
+<div id="lock" hidden></div>
+<div id="modal" hidden><div class="mbox" role="dialog" aria-modal="true"><div class="mhead"><h2 id="mtitle"></h2><button class="ghost" data-act="closeModal" aria-label="বন্ধ">বন্ধ</button></div><div id="mbody"></div></div></div>
+<div id="toast" role="status"></div>
+<script src="js/core.js"></script>
+<script src="js/money.js"></script>
+<script src="js/life.js"></script>
+<script src="js/fund.js"></script>
+<script src="js/reports.js"></script>
+<script src="js/boot.js"></script>
+</body>
+</html>
