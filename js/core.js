@@ -421,7 +421,7 @@ const ACT = {}; // data-act হ্যান্ডলার
 let VIEW = 'home';
 const NAV = [
   ['home','হোম'],['tx','লেনদেন'],['budget','বাজেট'],['bills','বিল ও নিয়মিত'],['debts','ধার-দেনা'],['wealth','সঞ্চয় ও সম্পদ'],['fund','স্কাউট ফান্ড'],
-  ['tasks','কাজ'],['time','সময়'],['habits','অভ্যাস'],['mood','মন ও স্বাস্থ্য'],['life','জীবনের লক্ষ্য'],['reports','রিপোর্ট'],['setup','সেটিং ও নিরাপত্তা']
+  ['tasks','কাজ'],['time','সময়'],['screen','মোবাইল সময়'],['habits','অভ্যাস'],['mood','মন ও স্বাস্থ্য'],['life','জীবনের লক্ষ্য'],['reports','রিপোর্ট'],['setup','সেটিং ও নিরাপত্তা']
 ];
 const BOTTOM = [['home','হোম'],['tx','লেনদেন'],['tasks','কাজ'],['habits','অভ্যাস'],['more','আরও']];
 function drawNav() {
@@ -454,7 +454,7 @@ $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeM
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
 addEventListener('hashchange', route);
 
-V.more = { render: () => `<div class="vhead"><h1>সব অংশ</h1></div><div class="mgrid">${NAV.map(([k, l]) => `<a href="#${k}">${l}<span>${({home:'এক নজরে সব',tx:'আয়, ব্যয়, ট্রান্সফার',budget:'মাসিক সীমা ও খাম',bills:'বিল, ভাড়া, সাবস্ক্রিপশন',debts:'পাবো ও দেবো',wealth:'লক্ষ্য, নেট ওয়ার্থ, যাকাত',fund:'RSL ফান্ড, বিল, ভ্যাট-আয়কর',tasks:'টু-ডু, ম্যাট্রিক্স, বোর্ড',time:'টাইমার, পোমোডোরো, লগ',habits:'স্ট্রিক, নামাজ, লেভেল',mood:'মুড, ডায়েরি, স্বাস্থ্য',life:'লক্ষ্য, জীবনের চাকা',reports:'চার্ট, বছরের সারাংশ, AI',setup:'পিন, ব্যাকআপ, ক্যাটাগরি'})[k]}</span></a>`).join('')}</div>` };
+V.more = { render: () => `<div class="vhead"><h1>সব অংশ</h1></div><div class="mgrid">${NAV.map(([k, l]) => `<a href="#${k}">${l}<span>${({home:'এক নজরে সব',tx:'আয়, ব্যয়, ট্রান্সফার',budget:'মাসিক সীমা ও খাম',bills:'বিল, ভাড়া, সাবস্ক্রিপশন',debts:'পাবো ও দেবো',wealth:'লক্ষ্য, নেট ওয়ার্থ, যাকাত',fund:'RSL ফান্ড, বিল, ভ্যাট-আয়কর',tasks:'টু-ডু, ম্যাট্রিক্স, বোর্ড',time:'টাইমার, পোমোডোরো, লগ',screen:'ফোনে কোন অ্যাপে কত সময়',habits:'স্ট্রিক, নামাজ, লেভেল',mood:'মুড, ডায়েরি, স্বাস্থ্য',life:'লক্ষ্য, জীবনের চাকা',reports:'চার্ট, বছরের সারাংশ, AI',setup:'পিন, ব্যাকআপ, ক্যাটাগরি'})[k]}</span></a>`).join('')}</div>` };
 
 /* ===== ছোট চার্ট সহায়ক (HTML) ===== */
 function bars(items, fmt = money) { // items: [{l, v, c?}]

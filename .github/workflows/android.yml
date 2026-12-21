@@ -1,0 +1,42 @@
+name: Android অ্যাপ (জীবনখাতা সময়)
+
+on:
+  push:
+    paths:
+      - 'android/**'
+      - '.github/workflows/android.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.11.1'
+      - name: APK তৈরি
+        run: gradle -p android assembleDebug --no-daemon
+      - name: নাম বদল
+        run: cp android/app/build/outputs/apk/debug/app-debug.apk jibonkhata-somoy.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: jibonkhata-somoy
+          path: jibonkhata-somoy.apk
+      - name: ডাউনলোডের জন্য প্রকাশ
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: android-latest
+          name: জীবনখাতা সময় (Android)
+          body: |
+            ফোনে এই পাতা খুলে নিচের **jibonkhata-somoy.apk** চাপুন, ডাউনলোড হলে ইনস্টল করুন।
+            সর্বশেষ বিল্ড: ${{ github.sha }}
+          files: jibonkhata-somoy.apk
+          make_latest: true
