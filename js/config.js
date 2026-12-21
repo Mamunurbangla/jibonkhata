@@ -5,5 +5,5 @@
    দুটি ঘর ফাঁকা থাকলে অ্যাপ আগের মতো শুধু এই ব্রাউজারে ডেটা রাখবে। */
 window.JK_SUPABASE = {
   url: 'https://atuqaeoemawnvtuoaorg.supabase.co',
-  anonKey: ''   // যেমন: 'eyJhbGciOi...' বা 'sb_publishable_...'
+  anonKey: 'sb_publishable_VRTMxzFlES6XuIuK-mildA_WDdnLBxj'
 };
