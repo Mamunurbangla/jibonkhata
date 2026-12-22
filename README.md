@@ -23,7 +23,9 @@ python3 -m http.server 8000
 | `js/life.js` | কাজ, সময়, অভ্যাস, মুড, লক্ষ্য |
 | `js/fund.js` | স্কাউট ফান্ড: বিল-ভাউচার, ভ্যাট-আয়কর কর্তন |
 | `js/reports.js` | রিপোর্ট, সেটিং, ব্যাকআপ |
+| `js/scan.js` | ছবি বা লেখা থেকে হিসাব |
 | `js/boot.js` | শুরুর ডিফল্ট ডেটা আর অ্যাপ চালু করা |
+| `supabase/functions/jk-ai/index.ts` | ছবি পড়ার AI ফাংশন (Supabase Edge Function) |
 | `supabase/schema.sql` | Supabase-এর টেবিল ও নিরাপত্তা নিয়ম |
 
 ## ডেটা কোথায় থাকে
@@ -47,6 +49,17 @@ python3 -m http.server 8000
 প্রথম লগইনে Supabase ফাঁকা থাকলে, ওই ব্রাউজারে আগে থেকে থাকা লোকাল ডেটা নিজে থেকেই Supabase-এ উঠে যায়। Claude আর্টিফ্যাক্টের ডেটা আনতে হলে আর্টিফ্যাক্ট থেকে ব্যাকআপ নিয়ে নতুন অ্যাপে রিস্টোর করুন।
 
 পিন চালু থাকলে ডেটা ব্রাউজারেই এনক্রিপ্ট হয়ে তারপর Supabase-এ যায়, তাই সার্ভারে শুধু এলোমেলো লেখা থাকে।
+
+### ছবি থেকে হিসাব (AI)
+
+সাধারণ লেখা (`বাজার ১২০০`) ফোনেই পড়া হয়, AI লাগে না। ছবি পড়াতে একবার এগুলো করতে হয়:
+
+1. [platform.claude.com](https://platform.claude.com)-এ অ্যাকাউন্ট খুলে credit কিনুন, একটা **API key** বানান। এটা Claude অ্যাপের সাবস্ক্রিপশন থেকে আলাদা।
+2. Supabase → **Edge Functions → Deploy a new function → Via Editor**। নাম দিন `jk-ai`, আগের লেখা মুছে `supabase/functions/jk-ai/index.ts`-এর পুরো লেখা পেস্ট করে **Deploy function** চাপুন।
+3. **Edge Functions → Secrets**-এ দুটো যোগ করুন: `ANTHROPIC_API_KEY` (আপনার key) আর `ALLOWED_EMAIL` (জীবনখাতায় যে ইমেইলে লগইন করেন)। তালিকার বাইরের কেউ ফাংশনটা চালাতে পারে না।
+4. ইচ্ছা হলে `AI_MODEL` দিয়ে মডেল বদলানো যায়। না দিলে `claude-opus-5-6`।
+
+API key কখনো `js/config.js`-এ বা গিটহাবে রাখবেন না। AI-এর নির্দেশ আর উত্তরের কাঠামো `js/scan.js`-এ, তাই সেগুলো বদলালে ফাংশন আবার বসাতে হয় না।
 
 ### অনলাইনে তোলা (GitHub Pages)
 

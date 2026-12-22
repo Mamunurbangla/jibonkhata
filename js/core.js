@@ -470,6 +470,7 @@ const ICON = {
   habits: 'M12 21c4 0 6.5-2.700 6.5-6.3 0-3.2-2-5-3.2-7C14.600 9.5 14 10 13 10.5 13.5 7 12 4.5 9.5 3c.3 3.5-4 6-4 11.5C5.5 18.3 8 21 12 21z', mood: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14c1.800 2.600 5.2 2.600 7 0M9 9.5v.5M15 9.5v.5',
   life: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 12v.01', reports: 'M4 20h16M7 16v-4M12 16V6M17 16V9',
   setup: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', more: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  camera: 'M4 8h3.5L9 5.5h6L16.5 8H20v11H4zM12 16.5a3.2 3.2 0 1 0 0-6.4 3.2 3.2 0 0 0 0 6.4z', image: 'M4 5h16v14H4zM4 16l4.5-4.5 4 4L15 13l5 4.5M15.5 9v.01',
   plus: 'M12 5v14M5 12h14', out: 'M7 17 17 7M9 7h8v8', in: 'M17 7 7 17M15 17H7V9', bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4', lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', warn: 'M12 4 2.5 20h19zM12 10v4.5M12 17v.3'
 };
 const ic = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
@@ -484,7 +485,7 @@ const BOTTOM = [['home', 'হোম'], ['tx', 'লেনদেন'], null, ['tas
 /* + বোতাম যে পাতায় আছেন সেই পাতার জিনিস যোগ করে; অন্য পাতায় বাছাইয়ের তালিকা খোলে */
 const ADD = {tx: 'newTx', budget: 'newTx', bills: 'newRec', debts: 'newDebt', wealth: 'newGoal', fund: 'fundExp', tasks: 'newTask', time: 'newTl', habits: 'newHab', life: 'newLg'};
 ACT.add = () => ACT[ADD[VIEW] || 'quick']({});
-ACT.quick = () => openModal('কী লিখবেন?', `<div class="mgrid">${[['newTx', 'out', 'ব্যয়', 'exp'], ['newTx', 'in', 'আয়', 'inc'], ['newDebt', 'debts', 'ধার-দেনা'], ['newTx', 'tx', 'ট্রান্সফার', 'tr'], ['newTask', 'tasks', 'কাজ'], ['newTl', 'time', 'সময়'], ['newHab', 'habits', 'অভ্যাস'], ['fundExp', 'fund', 'স্কাউট বিল']].map(([a, i, l, k]) => `<button data-act="${a}"${k ? ` data-kind="${k}"` : ''}>${ic(i)}${l}</button>`).join('')}</div>`);
+ACT.quick = () => openModal('কী লিখবেন?', `<button class="scanbtn" data-act="scan">${ic('camera')}ছবি বা লেখা থেকে হিসাব</button><div class="mgrid">${[['newTx', 'out', 'ব্যয়', 'exp'], ['newTx', 'in', 'আয়', 'inc'], ['newDebt', 'debts', 'ধার-দেনা'], ['newTx', 'tx', 'ট্রান্সফার', 'tr'], ['newTask', 'tasks', 'কাজ'], ['newTl', 'time', 'সময়'], ['newHab', 'habits', 'অভ্যাস'], ['fundExp', 'fund', 'স্কাউট বিল']].map(([a, i, l, k]) => `<button data-act="${a}"${k ? ` data-kind="${k}"` : ''}>${ic(i)}${l}</button>`).join('')}</div>`);
 function drawNav() {
   const link = ([k, l]) => `<a href="#${k}" class="${k === VIEW ? 'on' : ''}"${k === VIEW ? ' aria-current="page"' : ''}>${ic(k)}<span>${l}</span></a>`;
   $('#side').innerHTML = NAVG.map(([g, items]) => (g ? `<p class="navg">${g}</p>` : '<p></p>') + items.map(link).join('')).join('') + '<p class="muted small" style="padding:10px 22px" id="saveState"></p>';
