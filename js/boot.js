@@ -22,9 +22,10 @@ async function startApp() {
 }
 ACT.logout = async () => {
   if (!confirm('লগআউট করবেন? এই ডিভাইসে রাখা কপি মুছে যাবে, ডেটা Supabase-এ নিরাপদ থাকবে।')) return;
+  if (Store.mode === 'supa' && !dirty.size && !saving && Object.keys(Store.pGet()).length) { toast('কিছু লেখা এখনো সার্ভারে যায়নি। নেট চালু করে পাতাটা রিফ্রেশ করুন, তারপর লগআউট করুন'); return; }
   if (dirty.size || saving) { toast('আগে সংরক্ষণ শেষ হোক, একটু পরে চেষ্টা করুন'); flush(); return; }
   try { await Store.supa.auth.signOut(); } catch (e) { console.warn(e); }
-  try { localStorage.removeItem(Store.cacheKey()); localStorage.removeItem('jk-supa-user'); } catch (e) {}
+  try { localStorage.removeItem(Store.cacheKey()); localStorage.removeItem(Store.cacheKey() + '-pend'); localStorage.removeItem('jk-supa-user'); } catch (e) {}
   location.hash = ''; location.reload();
 };
 ACT.goProj = () => { TASKV = 'proj'; if (location.hash === '#tasks') render(); else location.hash = 'tasks'; };

@@ -112,7 +112,7 @@ function tcatForm(c = {}) {
 }
 ACT.newTcat = () => tcatForm();
 ACT.editTcat = d => tcatForm(byId('tcat', d.id));
-ACT.tcats = () => openModal('সময়ের ক্যাটাগরি', S.tcat.map(c => `<div class="row" data-act="editTcatM" data-id="${c.id}" style="cursor:pointer"><span class="dot" style="background:${esc(c.color)}"></span><b class="grow">${esc(c.name)}</b><span class="tag ${+c.prod === 1 ? 'g' : +c.prod === -1 ? 'r' : ''}">${+c.prod === 1 ? 'উৎপাদনশীল' : +c.prod === -1 ? 'অপচয়' : 'সাধারণ'}</span>${c.rate ? `<span class="small">৳${fmtN(c.rate)}/ঘ</span>` : ''}</div>`).join('') + '<div class="mfoot"><button class="acc" data-act="newTcatM">+ ক্যাটাগরি</button></div>');
+ACT.tcats = () => openModal('সময়ের ক্যাটাগরি', S.tcat.map(c => `<div class="row" data-act="editTcatM" data-id="${c.id}" style="cursor:pointer"><span class="dot" style="background:${esc(c.color)}"></span><b class="grow">${esc(c.name)}</b><span class="tag ${+c.prod === 1 ? 'g' : +c.prod === -1 ? 'r' : ''}">${+c.prod === 1 ? 'উৎপাদনশীল' : +c.prod === -1 ? 'অপচয়' : 'সাধারণ'}</span>${c.rate ? `<span class="small">৳ ${fmtN(c.rate)}/ঘ</span>` : ''}</div>`).join('') + '<div class="mfoot"><button class="acc" data-act="newTcatM">+ ক্যাটাগরি</button></div>');
 ACT.editTcatM = d => { closeModal(); tcatForm(byId('tcat', d.id)); };
 ACT.newTcatM = () => { closeModal(); tcatForm(); };
 ACT.startTimer = () => { const c = $('#tmCat')?.value, n = $('#tmNote')?.value || ''; if (!c) { toast('ক্যাটাগরি বাছুন'); return; } S.settings.timer = {cat: c, start: Date.now(), note: n}; saveSettings(); render(); };
@@ -202,7 +202,7 @@ V.time = {
       ${blocks.length ? `<h3 style="margin-top:14px">টাইম ব্লক</h3>${blocks.map(b => `<div class="row" data-act="editBlock" data-id="${b.id}" style="cursor:pointer"><span class="grow">${bn(b.start)}–${bn(b.end)} <b>${esc(b.label)}</b></span>${b.daily ? '<span class="tag">প্রতিদিন</span>' : ''}</div>`).join('')}` : ''}</div></div></div>
     <div class="grid two section">
       <div class="card"><h3>গত ৭ দিন</h3><p>উৎপাদনশীল <b>${hrs(ps.p)}</b> · অপচয় <b class="exp">${hrs(ps.w)}</b> · স্কোর <b>${ps.score == null ? '—' : pct(ps.score)}</b></p>${bars(Object.entries(wk).map(([k, v]) => ({l: tcat(k)?.name || '?', v, c: tcat(k)?.color, dot: 1})).sort((a, b) => b.v - a.v), hrs)}</div>
-      <div class="card"><h3>ঘণ্টাপ্রতি আয় (${monthName(m)})</h3>${earn.length ? earn.map(x => `<div class="row"><b class="grow">${esc(x.c.name)}</b><span class="small">${bn(x.h.toFixed(1))} ঘ × ৳${fmtN(x.c.rate)}</span><b class="num inc">${money(x.h * x.c.rate)}</b></div>`).join('') + `<p><b>মোট ${money(sum(earn, x => x.h * x.c.rate))}</b></p>` : '<p class="muted">ফ্রিল্যান্স বা ঘণ্টাভিত্তিক কাজের ক্যাটাগরিতে "ঘণ্টাপ্রতি আয়" দিলে এখানে হিসাব দেখাবে।</p>'}</div>
+      <div class="card"><h3>ঘণ্টাপ্রতি আয় (${monthName(m)})</h3>${earn.length ? earn.map(x => `<div class="row"><b class="grow">${esc(x.c.name)}</b><span class="small">${bn(x.h.toFixed(1))} ঘ × ৳ ${fmtN(x.c.rate)}</span><b class="num inc">${money(x.h * x.c.rate)}</b></div>`).join('') + `<p><b>মোট ${money(sum(earn, x => x.h * x.c.rate))}</b></p>` : '<p class="muted">ফ্রিল্যান্স বা ঘণ্টাভিত্তিক কাজের ক্যাটাগরিতে "ঘণ্টাপ্রতি আয়" দিলে এখানে হিসাব দেখাবে।</p>'}</div>
     </div>`;
   }
 };
@@ -279,7 +279,7 @@ V.habits = {
     const doneToday = list.filter(h => h.kind !== 'quit' && habDone(h, today())).length, totalToday = list.filter(h => h.kind !== 'quit' && h.freq !== 'weekly').length;
     return `<div class="vhead"><div><h1>অভ্যাস</h1><p class="muted">আজ ${bn(doneToday)}/${bn(totalToday)}টি দৈনিক অভ্যাস হয়েছে</p></div><div class="acts"><button data-act="newHab">+ অভ্যাস</button><button class="line" data-act="habPreset">তৈরি তালিকা থেকে</button></div></div>
     <div class="grid two" style="margin-bottom:20px"><div class="card ink"><h3>লেভেল ${bn(x.lvl)} <span class="small muted">${fmtN(x.xp)} XP</span></h3><div class="bar" style="background:#3d3d39"><i style="width:${x.p}%;background:var(--acc)"></i></div><p class="small muted" style="margin-top:6px">পরের লেভেল ${fmtN(x.nxt)} XP-তে। অভ্যাসে ১০, কাজে ১৫, প্রতি ৫ মিনিট ফোকাসে ৫, ডায়েরিতে ৫ XP।</p>
-      <div class="chips" style="margin-top:10px">${x.badges.map(([n, ok]) => `<span class="tag ${ok ? 'y' : ''}" style="${ok ? '' : 'opacity:.45'}">${n}</span>`).join('')}</div></div>${prayerCard()}</div>
+      <div class="chips" style="margin-top:10px">${x.badges.map(([n, ok]) => `<span class="tag ${ok ? 'y' : ''}" style="${ok ? '' : 'opacity:.75'}">${n}</span>`).join('')}</div></div>${prayerCard()}</div>
     ${list.map(h => `<div class="row" style="align-items:center"><span class="dot" style="background:${esc(h.color)};height:36px;width:6px"></span><div class="grow" data-act="habDetail" data-id="${h.id}" style="cursor:pointer"><b>${esc(h.name)}</b><br><span class="small muted">${h.kind === 'quit' ? 'ছাড়ার ' + bn(streak(h)) + ' দিন' : h.freq === 'weekly' ? 'সপ্তাহে ' + bn(h.wtarget) + 'বার · ' + bn(streak(h)) + ' সপ্তাহ টানা' : 'স্ট্রিক ' + bn(streak(h)) + ' দিন · সেরা ' + bn(bestStreak(h))}</span></div>${week7(h)}${habCtl(h)}</div>`).join('') || '<div class="empty">কোনো অভ্যাস নেই। "তৈরি তালিকা থেকে" দিয়ে দ্রুত শুরু করুন।</div>'}
     ${pr ? `<div class="section"><h2>নামাজের হিটম্যাপ</h2>${heat(pr)}</div>` : ''}`;
   }
@@ -295,6 +295,7 @@ ACT.editHabM = d => { closeModal(); habForm(byId('hab', d.id)); };
 
 /* ===== মুড, ডায়েরি, স্বাস্থ্য ===== */
 const MOODS = [[1, 'খুব খারাপ'], [2, 'খারাপ'], [3, 'মোটামুটি'], [4, 'ভালো'], [5, 'দারুণ']];
+const face = v => `<svg class="face" viewBox="0 0 40 40" aria-hidden="true"><circle cx="20" cy="20" r="18" fill="${MOODC[v]}"/><g fill="none" stroke="#fff" stroke-width="2.6" stroke-linecap="round"><path d="M14 15.5v1.5M26 15.5v1.5"/><path d="${{1: 'M12 29q8-9 16 0', 2: 'M13 28q7-5 14 0', 3: 'M13 26h14', 4: 'M13 24q7 6 14 0', 5: 'M11 23q9 12 18 0z'}[v]}"/></g></svg>`;
 const MOODC = {1: '#c62f2a', 2: '#e07b00', 3: '#6b6b66', 4: '#2f6fd1', 5: '#0a7d43'};
 let MDAY = today(), JQ = '';
 const moodOf = d => S.mood.find(m => m.date === d);
@@ -326,7 +327,7 @@ V.mood = {
     const avg7 = (() => { const a = S.mood.filter(x => x.date > addDays(today(), -7) && x.mood); return a.length ? sum(a, x => x.mood) / a.length : 0; })();
     return `<div class="vhead"><div><h1>মন ও স্বাস্থ্য</h1><p class="muted">গত ৭ দিনের গড় মুড ${avg7 ? bn(avg7.toFixed(1)) + '/৫' : '—'}</p></div><div class="acts"><span class="seg"><button class="line sm" data-act="mDay" data-d="-1">আগের দিন</button><button class="sm" data-act="mDay" data-d="0">${dayLabel(MDAY)}</button><button class="line sm" data-act="mDay" data-d="1">পরের দিন</button></span></div></div>
     <div class="card">
-      <h3>আজ কেমন কাটল?</h3><div class="mood" id="moodPick">${MOODS.map(([v, l]) => `<button class="${m.mood === v ? 'on' : ''}" data-act="pickMood" data-v="${v}" style="border-top:6px solid ${MOODC[v]}"><b>${bn(v)}</b>${l}</button>`).join('')}</div>
+      <h3>আজ কেমন কাটল?</h3><div class="mood" id="moodPick">${MOODS.map(([v, l]) => `<button class="${m.mood === v ? 'on' : ''}" data-act="pickMood" data-v="${v}" >${face(v)}${l}</button>`).join('')}</div>
       <h3 style="margin-top:14px">কী কী করলেন <button class="ghost sm" data-act="editActs">তালিকা বদলান</button></h3><div class="chips" id="mActs">${S.settings.moodActs.map(a => `<button class="${(m.acts || []).includes(a) ? 'on' : ''}" data-act="togChip" data-v="${esc(a)}">${esc(a)}</button>`).join('')}</div>
       <div class="fgrid" style="margin-top:14px;grid-template-columns:repeat(auto-fit,minmax(min(100%,140px),1fr))"><div><label for="mSleep">ঘুম (ঘণ্টা)</label><input id="mSleep" inputmode="decimal" value="${esc(m.sleep ?? '')}"></div><div><label for="mWater">পানি (গ্লাস)</label><input id="mWater" inputmode="decimal" value="${esc(m.water ?? '')}"></div><div><label for="mWeight">ওজন (কেজি)</label><input id="mWeight" inputmode="decimal" value="${esc(m.weight ?? '')}"></div><div><label for="mExer">ব্যায়াম (মিনিট)</label><input id="mExer" inputmode="decimal" value="${esc(m.exer ?? '')}"></div>
       <div class="full"><label for="mGrat">আজ যে জন্য কৃতজ্ঞ</label><input id="mGrat" value="${esc(m.grat || '')}"></div><div class="full"><label for="mNote">ডায়েরি: আজ কী হলো, কী শিখলাম</label><textarea id="mNote">${esc(m.note || '')}</textarea></div></div>
@@ -366,7 +367,7 @@ function radar(cur, prev) {
   const N = 8, R = 110, cx = 160, cy = 150, pt = (i, v) => { const a = -Math.PI / 2 + i * 2 * Math.PI / N; return [cx + Math.cos(a) * R * v / 10, cy + Math.sin(a) * R * v / 10]; };
   const poly = s => s.map((v, i) => pt(i, v).map(n => n.toFixed(1)).join(',')).join(' ');
   return `<svg viewBox="0 0 320 300" style="width:100%;max-width:420px;display:block;margin:0 auto" role="img" aria-label="জীবনের চাকা">${[2, 4, 6, 8, 10].map(l => `<polygon points="${poly(Array(N).fill(l))}" fill="none" stroke="var(--line)"/>`).join('')}
-  ${prev ? `<polygon points="${poly(prev)}" fill="none" stroke="var(--muted)" stroke-dasharray="4 3" stroke-width="2"/>` : ''}<polygon points="${poly(cur)}" fill="#ffe600" fill-opacity=".55" stroke="var(--ink)" stroke-width="2"/>
+  ${prev ? `<polygon points="${poly(prev)}" fill="none" stroke="var(--muted)" stroke-dasharray="4 3" stroke-width="2"/>` : ''}<polygon points="${poly(cur)}" fill="#ffc52e" fill-opacity=".55" stroke="var(--ink)" stroke-width="2"/>
   ${AREAS.map((a, i) => { const [x, y] = pt(i, 12.6); return `<text x="${x.toFixed(0)}" y="${y.toFixed(0)}" font-size="12" text-anchor="middle" dominant-baseline="middle" fill="currentColor">${esc(a)} ${bn(cur[i])}</text>`; }).join('')}</svg>`;
 }
 V.life = {

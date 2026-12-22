@@ -41,7 +41,7 @@ ACT.scrDays = d => { SCR.days = +d.n; render(); };
 ACT.scrRefresh = () => { scrLoad(true); toast('হালনাগাদ হচ্ছে…'); };
 V.screen = {
   render() {
-    const head = `<div class="vhead"><div><h1>মোবাইল সময়</h1><p class="muted">ফোনে কোন অ্যাপে কতক্ষণ, নিজে থেকে লেখা</p></div><div class="acts"><span class="seg">${[[1, 'আজ'], [7, '৭ দিন'], [30, '৩০ দিন']].map(([n, l]) => `<button class="${SCR.days === n ? '' : 'line '}sm" data-act="scrDays" data-n="${n}">${l}</button>`).join('')}</span><button class="line sm" data-act="scrRefresh">হালনাগাদ</button></div></div>`;
+    const head = `<div class="vhead"><div><h1>মোবাইল সময়</h1><p class="muted">ফোনে কোন অ্যাপে কতক্ষণ, নিজে থেকে লেখা</p></div><div class="acts"><span class="seg">${[[1, 'আজ'], [7, '৭ দিন'], [30, '৩০ দিন']].map(([n, l]) => `<button class="${SCR.days === n ? 'on ' : ''}sm" data-act="scrDays" data-n="${n}">${l}</button>`).join('')}</span><button class="line sm" data-act="scrRefresh">হালনাগাদ</button></div></div>`;
     if (Store.mode !== 'supa') return head + `<div class="card accb"><h3>Supabase লগইন লাগবে</h3><p>ফোনের অ্যাপ-ব্যবহারের হিসাব Supabase-এ জমা হয়। জীবনখাতার অনলাইন সংস্করণে (mamunurbangla.github.io/jibonkhata) লগইন করে এই পাতা খুলুন।</p></div>`;
     if (!SCR.rows) { scrLoad(); return head + `<div class="card"><p>${SCR.err ? esc(SCR.err) : 'তথ্য আনা হচ্ছে…'}</p></div>`; }
     const to = today(), from = addDays(to, -(SCR.days - 1));

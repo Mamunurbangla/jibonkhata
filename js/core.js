@@ -25,7 +25,7 @@ const WD = ['রবি','সোম','মঙ্গল','বুধ','বৃহস�
 const bn = s => (S.settings.bnDigits === false ? String(s) : String(s).replace(/\d/g, d => BN[d]));
 const toEn = s => String(s ?? '').replace(/[০-৯]/g, c => BN.indexOf(c));
 const fmtN = (n, dp = 0) => bn((+n || 0).toLocaleString('en-IN', {maximumFractionDigits: dp, minimumFractionDigits: 0}));
-const money = (n, sym = '৳') => (n < 0 ? '−' : '') + sym + fmtN(Math.abs(Math.round((+n||0)*100)/100), 2);
+const money = (n, sym = '৳') => (n < 0 ? '−\u2060' : '') + sym + '\u202f' + fmtN(Math.abs(Math.round((+n||0)*100)/100), 2);
 const pct = n => bn(Math.round(n)) + '%';
 const monthName = m => MONTHS[+m.slice(5,7)-1] + ' ' + bn(m.slice(0,4));
 const dateBn = s => { if (!s) return ''; const d = pd(s); return bn(d.getDate()) + ' ' + MONTHS[d.getMonth()] + (d.getFullYear() !== new Date().getFullYear() ? ' ' + bn(d.getFullYear()) : ''); };
@@ -132,7 +132,8 @@ const Store = {
       this.supa = window.supabase.createClient(cfg.url, cfg.anonKey, {auth: {persistSession: true, autoRefreshToken: true, detectSessionInUrl: true}});
       this.mode = 'supa';
       const {data} = await this.supa.auth.getSession();
-      if (data && data.session) this.setUser(data.session.user); else this.needLogin = true;
+      if (data && data.session) this.setUser(data.session.user);
+      else { const last = !navigator.onLine && this.cacheUser(); if (last) { this.uid = last.id; this.email = last.email; this.offline = true; } else this.needLogin = true; }
     } catch (e) {
       // নেট নেই বা SDK আসেনি: আগে লগইন করা থাকলে এই ডিভাইসের কপি দেখাই
       console.warn(e);
@@ -144,6 +145,39 @@ const Store = {
   cacheUser() { try { return JSON.parse(localStorage.getItem('jk-supa-user') || 'null'); } catch (e) { return null; } },
   cacheKey() { return 'jk-supa-' + this.uid; },
   cGet() { try { return JSON.parse(localStorage.getItem(this.cacheKey()) || '{}'); } catch (e) { return {}; } },
+  // যা এখনো সার্ভারে পৌঁছায়নি: {id: সার্ভারের শেষ জানা কপি}
+  pGet() { try { return JSON.parse(localStorage.getItem(this.cacheKey() + '-pend') || '{}'); } catch (e) { return {}; } },
+  pSet(o) { try { localStorage.setItem(this.cacheKey() + '-pend', JSON.stringify(o)); } catch (e) {} },
+  seq: {},
+  // আগে ডিভাইসে লিখি, তারপর সার্ভারে; সফল হলে তবেই "বাকি" তালিকা থেকে নামাই
+  push(id, v) {
+    const c = this.cGet(), p = this.pGet(), n = this.seq[id] = (this.seq[id] || 0) + 1;
+    if (!(id in p)) { p[id] = c[id] || null; this.pSet(p); }
+    if (v === undefined) delete c[id]; else c[id] = v;
+    this.cSet(c);
+    return (this.chains[id] = (this.chains[id] || Promise.resolve()).catch(() => {}).then(() => v === undefined ? this.supaDel(id) : this.supaPut(id, v)).then(() => {
+      if (this.seq[id] === n) { const q = this.pGet(); delete q[id]; this.pSet(q); }
+    }));
+  },
+  // ত্রিমুখী মেলানো: base = শেষ জানা, mine = এই ডিভাইস, srv = সার্ভার (অন্য ডিভাইসের লেখাও থাকে)
+  merge(base, mine, srv) {
+    const arr = x => x && Array.isArray(x.v) ? x.v : null;
+    if (!srv || !arr(srv) || (mine && !arr(mine)) || (base && !arr(base))) return mine;
+    const map = x => new Map((x ? x.v : []).map(r => [r.id, r])), B = map(base), M = map(mine), out = new Map();
+    for (const [id, r] of map(srv)) { const m = M.get(id); if (m) out.set(id, (m.u || 0) >= (r.u || 0) ? m : r); else if (!B.has(id) || (r.u || 0) > (B.get(id).u || 0)) out.set(id, r); }
+    for (const [id, m] of M) if (!out.has(id) && (!B.has(id) || (m.u || 0) > (B.get(id).u || 0))) out.set(id, m);
+    return out.size ? {t: srv.t, v: [...out.values()]} : undefined;
+  },
+  async pushPending(docs) {
+    const p = this.pGet(), ids = Object.keys(p); if (!ids.length) return docs;
+    const c = this.cGet(), D = new Map(docs);
+    if (!Object.keys(c).length) { this.pSet({}); return docs; } // ডিভাইসের কপি নেই: ভুলে সার্ভারের কিছু মুছব না
+    for (const id of ids) {
+      const v = this.merge(p[id], c[id], D.get(id));
+      if (v === undefined) { await this.supaDel(id); D.delete(id); } else { await this.supaPut(id, v); D.set(id, v); }
+    }
+    this.pSet({}); return [...D];
+  },
   cSet(o) { try { localStorage.setItem(this.cacheKey(), JSON.stringify(o)); } catch (e) {} },
   col() { return this.db.collection('data/users/' + this.uid); },
   lsGet() { try { return JSON.parse(localStorage.getItem('jk-data') || '{}'); } catch (e) { return {}; } },
@@ -176,6 +210,7 @@ const Store = {
           const old = Object.entries(this.lsGet());
           if (old.length) { for (const [id, v] of old) await this.supaPut(id, v); docs = old; setTimeout(() => toast('এই ব্রাউজারের আগের ডেটা Supabase-এ তোলা হলো'), 1200); }
         }
+        docs = await this.pushPending(docs);
         this.offline = false; this.cSet(Object.fromEntries(docs));
         return docs;
       } catch (e) {
@@ -197,8 +232,7 @@ const Store = {
   },
   put(id, v) {
     if (this.mode === 'supa') {
-      const c = this.cGet(); c[id] = v; this.cSet(c);
-      return (this.chains[id] = (this.chains[id] || Promise.resolve()).catch(() => {}).then(() => this.supaPut(id, v)));
+      return this.push(id, v);
     }
     if (this.mode !== 'db') { const o = this.lsGet(); o[id] = v; this.lsSet(o); return Promise.resolve(); }
     const run = () => this.col().doc(id).set(v).catch(e => { if (e && e.code === 'unavailable') return new Promise(r => setTimeout(r, 800 + Math.random()*800)).then(() => this.col().doc(id).set(v)); throw e; });
@@ -206,8 +240,7 @@ const Store = {
   },
   del(id) {
     if (this.mode === 'supa') {
-      const c = this.cGet(); delete c[id]; this.cSet(c);
-      return (this.chains[id] = (this.chains[id] || Promise.resolve()).catch(() => {}).then(() => this.supaDel(id)));
+      return this.push(id);
     }
     if (this.mode !== 'db') { const o = this.lsGet(); delete o[id]; this.lsSet(o); return Promise.resolve(); }
     return (this.chains[id] = (this.chains[id] || Promise.resolve()).catch(() => {}).then(() => this.col().doc(id).delete()));
@@ -268,12 +301,14 @@ function bucketOf(t, r) {
 }
 const typeOfBucket = b => b.split('-')[0];
 
-const dirty = new Set(); let flushT = null, saving = 0;
+const dirty = new Set(); let flushT = null, saving = 0, offTold = false;
+addEventListener('online', () => { offTold = false; if (Store.mode === 'supa' && !Store.supa) toast('নেট এসেছে: পাতাটা রিফ্রেশ করলে সব সার্ভারে যাবে'); else if (dirty.size) flush(); });
 function markDirty(b) { dirty.add(b); clearTimeout(flushT); flushT = setTimeout(flush, 400); setSaveState(); }
 async function payload(t, data) { return Cry.key ? {t, e: await Cry.enc(data)} : {t, v: data}; }
 async function flush() {
   const list = [...dirty]; dirty.clear();
-  for (const b of list) {
+  // একসাথে পাঠাই, যাতে প্রতিটি অংশ সাথে সাথে ডিভাইসে লেখা হয়ে যায়
+  const one = async b => {
     saving++; setSaveState();
     try {
       if (b === 'set') await Store.put('set', await payload('set', S.settings));
@@ -283,12 +318,15 @@ async function flush() {
       }
     } catch (e) {
       console.warn(e); dirty.add(b);
-      toast(Store.mode === 'supa' && !navigator.onLine ? 'অফলাইন: এই ডিভাইসে রাখা হলো, নেট এলে সার্ভারে যাবে' : e && e.code === 'quota_exceeded' ? 'ডেটাবেস পূর্ণ: পুরোনো ডেটা মুছে বা ব্যাকআপ নিয়ে জায়গা করুন' : 'সংরক্ষণ হয়নি, আবার চেষ্টা হচ্ছে…');
-      clearTimeout(flushT); flushT = setTimeout(flush, 5000);
+      const off = Store.mode === 'supa' && (!navigator.onLine || !Store.supa);
+      if (!off || !offTold) toast(off ? 'অফলাইন: এই ডিভাইসে রাখা হলো, নেট এলে সার্ভারে যাবে' : e && e.code === 'quota_exceeded' ? 'ডেটাবেস পূর্ণ: পুরোনো ডেটা মুছে বা ব্যাকআপ নিয়ে জায়গা করুন' : 'সংরক্ষণ হয়নি, আবার চেষ্টা হচ্ছে…');
+      offTold = off; clearTimeout(flushT); flushT = setTimeout(flush, off ? 20000 : 5000);
     }
     saving--; setSaveState();
-  }
+  };
+  if (Store.mode === 'db') for (const b of list) await one(b); else await Promise.all(list.map(one));
 }
+addEventListener('visibilitychange', () => { if (document.hidden && dirty.size) flush(); });
 function setSaveState() { const el = $('#saveState'); if (el) el.textContent = (saving || dirty.size) ? 'সংরক্ষণ হচ্ছে…' : 'সংরক্ষিত'; }
 function allBuckets() { const b = new Set(['set']); TYPES.forEach(t => S[t].forEach(r => b.add(bucketOf(t, r)))); return b; }
 
@@ -331,11 +369,13 @@ function toast(msg) { const t = $('#toast'); t.textContent = msg; t.classList.ad
 let modalClose = null;
 function openModal(title, html, mount) {
   const nb = document.createElement('div'); nb.id = 'mbody'; $('#mbody').replaceWith(nb); // পুরোনো ইভেন্ট মুছে নতুন পাত্র
-  $('#mtitle').textContent = title; nb.innerHTML = html; $('#modal').hidden = false;
+  $('#mtitle').textContent = title; nb.innerHTML = html; $('#modal').hidden = false; $('.mbox').scrollTop = 0; document.body.classList.add('sheet');
+  try { if (!(history.state && history.state.jk)) history.pushState({jk: 1}, ''); } catch (e) { }
   modalClose = null; if (mount) mount($('#mbody'));
   const f = $('#mbody').querySelector('input:not([type=checkbox]),select,textarea'); if (f && window.innerWidth > 700) f.focus();
 }
-function closeModal() { $('#modal').hidden = true; $('#mbody').innerHTML = ''; if (modalClose) modalClose(); modalClose = null; }
+addEventListener('popstate', () => { if (!$('#modal').hidden) closeModal(); });
+function closeModal() { $('#modal').hidden = true; document.body.classList.remove('sheet'); $('#mbody').innerHTML = ''; if (modalClose) modalClose(); modalClose = null; }
 function ask(msg, yes, label = 'হ্যাঁ, মুছুন') {
   openModal('নিশ্চিত করুন', `<p>${esc(msg)}</p><div class="mfoot"><button class="danger" id="askY">${esc(label)}</button><button class="line" data-act="closeModal">না</button></div>`,
     b => b.querySelector('#askY').onclick = () => { closeModal(); yes(); });
@@ -358,8 +398,8 @@ function form(title, fields, vals, onSave, opt = {}) {
     return `<input id="${id}" type="${f.type || 'text'}"${f.step ? ` step="${f.step}"` : ''}${f.type === 'number' ? ' inputmode="decimal"' : ''} value="${esc(v)}"${ph} autocomplete="off">`;
   };
   const subRow = s => `<div class="srow"><input type="checkbox"${s.d ? ' checked' : ''}><input value="${esc(s.x)}" placeholder="ধাপ"><button type="button" class="ghost sm" data-rmsub aria-label="মুছুন">মুছুন</button></div>`;
-  const html = `<form id="gform" novalidate><div class="fgrid">${fields.map(f => `<div class="${f.full || ['textarea','chips','subs','seg','color','html'].includes(f.type) ? 'full' : ''}" data-fk="${f.k}">${f.type === 'check' ? '' : `<label for="f_${f.k}">${esc(f.l)}</label>`}${inp(f)}${f.hint ? `<p class="muted small">${esc(f.hint)}</p>` : ''}</div>`).join('')}</div>
-  <div class="mfoot"><button type="submit" class="acc">${esc(opt.saveLabel || 'সংরক্ষণ')}</button>${opt.onDelete ? '<button type="button" class="danger" id="fDel">মুছুন</button>' : ''}${(opt.extra || []).map((x, i) => `<button type="button" class="line" data-extra="${i}">${esc(x[0])}</button>`).join('')}<button type="button" class="ghost" data-act="closeModal">বাতিল</button></div></form>`;
+  const html = `<form id="gform" novalidate${opt.more ? ' class="more"' : ''}><div class="fgrid">${fields.map(f => `<div class="${f.full || ['textarea','chips','subs','seg','color','html'].includes(f.type) ? 'full' : ''} ${f.cls || ''}" data-fk="${f.k}"${f.adv ? ' data-adv' : ''}>${f.type === 'check' ? '' : `<label for="f_${f.k}">${esc(f.l)}</label>`}${inp(f)}${f.hint ? `<p class="muted small">${esc(f.hint)}</p>` : ''}</div>`).join('')}</div>${fields.some(f => f.adv) && !opt.more ? '<button type="button" class="line sm" id="fMore">আরও অপশন (সময়, ট্যাগ, ভাগাভাগি)</button>' : ''}
+  <div class="mfoot"><button type="submit" class="acc">${esc(opt.saveLabel || 'সংরক্ষণ')}</button>${opt.again ? '<button type="submit" class="line" data-again>রেখে আরেকটা</button>' : ''}${opt.onDelete ? '<button type="button" class="danger" id="fDel">মুছুন</button>' : ''}${(opt.extra || []).map((x, i) => `<button type="button" class="line" data-extra="${i}">${esc(x[0])}</button>`).join('')}<button type="button" class="ghost" data-act="closeModal">বাতিল</button></div></form>`;
   const read = b => {
     const o = {};
     for (const f of fields) {
@@ -378,6 +418,7 @@ function form(title, fields, vals, onSave, opt = {}) {
   openModal(title, html, b => {
     b.addEventListener('click', e => {
       const btn = e.target.closest('button'); if (!btn) return;
+      if (btn.id === 'fMore') { b.querySelector('#gform').classList.add('more'); return; }
       const wrap = btn.parentElement;
       if (wrap.classList.contains('seg') || (wrap.classList.contains('chips') && fields.find(f => 'f_' + f.k === wrap.id)?.type === 'color')) { wrap.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === btn)); vis(b); if (opt.onChange) opt.onChange(read(b), b); }
       else if (wrap.classList.contains('chips')) { btn.classList.toggle('on'); }
@@ -394,7 +435,8 @@ function form(title, fields, vals, onSave, opt = {}) {
         if (!hidden && f.req && (o[f.k] === '' || o[f.k] == null || (typeof o[f.k] === 'number' && isNaN(o[f.k])))) { toast(f.l + ' দিন'); b.querySelector('#f_' + f.k)?.focus(); return; }
         if (!hidden && (f.type === 'calc') && o[f.k] !== '' && isNaN(o[f.k])) { toast(f.l + ' ঠিক নয়'); return; }
       }
-      if (onSave(o) !== false) { closeModal(); render(); }
+      const again = opt.again && e.submitter && e.submitter.hasAttribute('data-again');
+      if (onSave(o) !== false) { closeModal(); render(); if (again) opt.again(o); }
     });
     if (opt.onDelete) b.querySelector('#fDel').onclick = () => ask('এটি মুছে ফেলবেন?', () => { opt.onDelete(); render(); });
     vis(b);
@@ -419,15 +461,36 @@ async function saveFile(filename, text, mime = 'text/plain') {
 const V = {};   // view: {title, nav, render, after}
 const ACT = {}; // data-act হ্যান্ডলার
 let VIEW = 'home';
-const NAV = [
-  ['home','হোম'],['tx','লেনদেন'],['budget','বাজেট'],['bills','বিল ও নিয়মিত'],['debts','ধার-দেনা'],['wealth','সঞ্চয় ও সম্পদ'],['fund','স্কাউট ফান্ড'],
-  ['tasks','কাজ'],['time','সময়'],['screen','মোবাইল সময়'],['habits','অভ্যাস'],['mood','মন ও স্বাস্থ্য'],['life','জীবনের লক্ষ্য'],['reports','রিপোর্ট'],['setup','সেটিং ও নিরাপত্তা']
+const ICON = {
+  home: 'M3 11.5 12 4l9 7.5M5.5 10v10h13V10M10 20v-5.5h4V20', tx: 'M4 8h15M15.5 4.5 19 8l-3.5 3.5M20 16H5M8.5 12.5 5 16l3.5 3.5',
+  budget: 'M12 3a9 9 0 1 0 9 9h-9zM16 3.5A9 9 0 0 1 20.5 8H16z', bills: 'M6 3h12v18l-3-2-3 2-3-2-3 2zM9 8h6M9 12h6',
+  debts: 'M8 11a3.2 3.2 0 1 0 0-6.400A3.2 3.2 0 0 0 8 11zM2.5 20c.3-4 2.3-6 5.5-6s5.2 2 5.5 6M16 5l4 3-4 3M20 8h-5M21 17h-5', wealth: 'M4 10h16v10H4zM12 10v10M4 14h16M12 10C8 10 6.5 8.5 7 6.5S11 5 12 10c1-5 4.5-5.5 5-3.5S16 10 12 10',
+  fund: 'M12 3l8 4v5c0 5-3.5 8-8 9-4.5-1-8-4-8-9V7zM9 12l2.2 2.2L15.5 10', tasks: 'M4 6l1.5 1.5L8 5M4 12.5 5.5 14 8 11.5M4 19l1.5 1.5L8 18M11.5 6.5H20M11.5 13H20M11.5 19.5H20',
+  time: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 7v5.5l3.5 2', screen: 'M7 2.5h10v19H7zM11 18.5h2M10 13v-3M12 13V8M14 13v-2',
+  habits: 'M12 21c4 0 6.5-2.700 6.5-6.3 0-3.2-2-5-3.2-7C14.600 9.5 14 10 13 10.5 13.5 7 12 4.5 9.5 3c.3 3.5-4 6-4 11.5C5.5 18.3 8 21 12 21z', mood: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM8.5 14c1.800 2.600 5.2 2.600 7 0M9 9.5v.5M15 9.5v.5',
+  life: 'M12 21a9 9 0 1 0 0-18 9 9 0 0 0 0 18zM12 16.5a4.5 4.5 0 1 0 0-9 4.5 4.5 0 0 0 0 9zM12 12v.01', reports: 'M4 20h16M7 16v-4M12 16V6M17 16V9',
+  setup: 'M4 7h9M17 7h3M4 17h3M11 17h9M15 9.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5zM9 19.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z', more: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
+  plus: 'M12 5v14M5 12h14', out: 'M7 17 17 7M9 7h8v8', in: 'M17 7 7 17M15 17H7V9', bell: 'M6 16.5V11a6 6 0 0 1 12 0v5.5l1.5 1.5h-15zM10 20.5h4', lock: 'M6 11h12v9H6zM8.5 11V8a3.5 3.5 0 0 1 7 0v3', warn: 'M12 4 2.5 20h19zM12 10v4.5M12 17v.3'
+};
+const ic = k => `<svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="${ICON[k]}"/></svg>`;
+const NAVG = [
+  ['', [['home', 'হোম', 'এক নজরে সব'], ['reports', 'রিপোর্ট', 'চার্ট, প্রিন্ট ও PDF']]],
+  ['টাকা-পয়সা', [['tx', 'লেনদেন', 'আয়, ব্যয়, ট্রান্সফার'], ['budget', 'বাজেট', 'মাসিক সীমা ও খাম'], ['bills', 'বিল ও নিয়মিত', 'বিল, ভাড়া, সাবস্ক্রিপশন'], ['debts', 'ধার-দেনা', 'পাবো ও দেবো'], ['wealth', 'সঞ্চয় ও সম্পদ', 'লক্ষ্য, নেট ওয়ার্থ, যাকাত'], ['fund', 'স্কাউট ফান্ড', 'বিল, ভ্যাট ও আয়কর']]],
+  ['কাজ ও সময়', [['tasks', 'কাজ', 'টু-ডু, ম্যাট্রিক্স, বোর্ড'], ['time', 'সময়', 'টাইমার, পোমোডোরো'], ['screen', 'মোবাইল সময়', 'ফোনে কোন অ্যাপে কতক্ষণ']]],
+  ['নিজের যত্ন', [['habits', 'অভ্যাস', 'স্ট্রিক, নামাজ, লেভেল'], ['mood', 'মন ও স্বাস্থ্য', 'মুড, ডায়েরি'], ['life', 'জীবনের লক্ষ্য', 'লক্ষ্য, জীবনের চাকা']]],
+  ['অ্যাপ', [['setup', 'সেটিং ও নিরাপত্তা', 'পিন, ব্যাকআপ, ক্যাটাগরি']]]
 ];
-const BOTTOM = [['home','হোম'],['tx','লেনদেন'],['tasks','কাজ'],['habits','অভ্যাস'],['more','আরও']];
+const BOTTOM = [['home', 'হোম'], ['tx', 'লেনদেন'], null, ['tasks', 'কাজ'], ['more', 'আরও']];
+/* + বোতাম যে পাতায় আছেন সেই পাতার জিনিস যোগ করে; অন্য পাতায় বাছাইয়ের তালিকা খোলে */
+const ADD = {tx: 'newTx', budget: 'newTx', bills: 'newRec', debts: 'newDebt', wealth: 'newGoal', fund: 'fundExp', tasks: 'newTask', time: 'newTl', habits: 'newHab', life: 'newLg'};
+ACT.add = () => ACT[ADD[VIEW] || 'quick']({});
+ACT.quick = () => openModal('কী লিখবেন?', `<div class="mgrid">${[['newTx', 'out', 'ব্যয়', 'exp'], ['newTx', 'in', 'আয়', 'inc'], ['newDebt', 'debts', 'ধার-দেনা'], ['newTx', 'tx', 'ট্রান্সফার', 'tr'], ['newTask', 'tasks', 'কাজ'], ['newTl', 'time', 'সময়'], ['newHab', 'habits', 'অভ্যাস'], ['fundExp', 'fund', 'স্কাউট বিল']].map(([a, i, l, k]) => `<button data-act="${a}"${k ? ` data-kind="${k}"` : ''}>${ic(i)}${l}</button>`).join('')}</div>`);
 function drawNav() {
-  $('#side').innerHTML = NAV.map(([k, l]) => `<a href="#${k}" class="${k === VIEW ? 'on' : ''}">${l}</a>`).join('') + '<p class="muted small" style="padding:10px 20px" id="saveState">সংরক্ষিত</p>';
-  const inBottom = BOTTOM.some(b => b[0] === VIEW);
-  $('#bottom').innerHTML = BOTTOM.map(([k, l]) => `<a href="#${k}" class="${k === VIEW || (k === 'more' && !inBottom) ? 'on' : ''}">${l}</a>`).join('');
+  const link = ([k, l]) => `<a href="#${k}" class="${k === VIEW ? 'on' : ''}"${k === VIEW ? ' aria-current="page"' : ''}>${ic(k)}<span>${l}</span></a>`;
+  $('#side').innerHTML = NAVG.map(([g, items]) => (g ? `<p class="navg">${g}</p>` : '<p></p>') + items.map(link).join('')).join('') + '<p class="muted small" style="padding:10px 22px" id="saveState"></p>';
+  const inBottom = BOTTOM.some(b => b && b[0] === VIEW);
+  $('#bottom').innerHTML = BOTTOM.map(b => b ? `<a href="#${b[0]}" class="${b[0] === VIEW || (b[0] === 'more' && !inBottom) ? 'on' : ''}">${ic(b[0])}${b[1]}</a>` : `<button class="plus" data-act="add" aria-label="নতুন যোগ করুন">${ic('plus')}</button>`).join('');
+  setSaveState();
 }
 function route() {
   let h = location.hash.slice(1);
@@ -440,7 +503,8 @@ function render() {
   drawNav();
   const v = V[VIEW];
   $('#main').innerHTML = v.render();
-  $('#fab').hidden = !['home','tx','budget'].includes(VIEW);
+  // ফোনে টেবিল কার্ডের মতো দেখায়, তাই প্রতিটি ঘরে কলামের নাম বসাই
+  document.querySelectorAll('#main table.stack').forEach(t => { const h = [...t.querySelectorAll('thead th')].map(x => x.textContent); t.querySelectorAll('tbody tr').forEach(r => { if (r.children.length === h.length) [...r.children].forEach((c, i) => { c.dataset.l = h[i]; }); }); });
   if (v.after) v.after();
   updateBell();
 }
@@ -454,7 +518,7 @@ $('#modal').addEventListener('click', e => { if (e.target.id === 'modal') closeM
 document.addEventListener('keydown', e => { if (e.key === 'Escape' && !$('#modal').hidden) closeModal(); });
 addEventListener('hashchange', route);
 
-V.more = { render: () => `<div class="vhead"><h1>সব অংশ</h1></div><div class="mgrid">${NAV.map(([k, l]) => `<a href="#${k}">${l}<span>${({home:'এক নজরে সব',tx:'আয়, ব্যয়, ট্রান্সফার',budget:'মাসিক সীমা ও খাম',bills:'বিল, ভাড়া, সাবস্ক্রিপশন',debts:'পাবো ও দেবো',wealth:'লক্ষ্য, নেট ওয়ার্থ, যাকাত',fund:'RSL ফান্ড, বিল, ভ্যাট-আয়কর',tasks:'টু-ডু, ম্যাট্রিক্স, বোর্ড',time:'টাইমার, পোমোডোরো, লগ',screen:'ফোনে কোন অ্যাপে কত সময়',habits:'স্ট্রিক, নামাজ, লেভেল',mood:'মুড, ডায়েরি, স্বাস্থ্য',life:'লক্ষ্য, জীবনের চাকা',reports:'চার্ট, বছরের সারাংশ, AI',setup:'পিন, ব্যাকআপ, ক্যাটাগরি'})[k]}</span></a>`).join('')}</div>` };
+V.more = { render: () => `<div class="vhead"><h1>সব অংশ</h1></div>${NAVG.map(([g, items]) => `${g ? `<h2 style="margin-bottom:10px">${g}</h2>` : ''}<div class="mgrid">${items.map(([k, l, d]) => `<a href="#${k}">${ic(k)}${l}<span>${d}</span></a>`).join('')}</div>`).join('')}` };
 
 /* ===== ছোট চার্ট সহায়ক (HTML) ===== */
 function bars(items, fmt = money) { // items: [{l, v, c?}]
