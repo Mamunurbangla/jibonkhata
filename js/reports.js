@@ -79,7 +79,22 @@ V.home = {
 ACT.quickMood = d => { save('mood', {...(moodOf(today()) || {id: 'md-' + today()}), date: today(), mood: +d.v}); toast('মুড সংরক্ষিত'); render(); };
 
 /* ===== রিপোর্ট ===== */
-let RM = curYM(), RMODE = 'month', RY = today().slice(0, 4);
+let RM = curYM(), RMODE = 'month', RY = today().slice(0, 4), RFROM = addDays(today(), -6), RTO = today();
+const RPRESETS = [[2, '২ দিন'], [5, '৫ দিন'], [7, '৭ দিন'], [10, '১০ দিন'], [15, '১৫ দিন'], [30, '১ মাস'], [45, 'দেড় মাস'], [90, '৩ মাস'], [180, '৬ মাস'], [270, '৯ মাস'], [365, '১ বছর']];
+const rangeDays = () => diffDays(RFROM, RTO) + 1;
+ACT.repPreset = d => { RMODE = 'range'; RTO = today(); RFROM = addDays(RTO, -(+d.n - 1)); render(); };
+ACT.repRange = () => {
+  const f = $('#rFrom').value, t = $('#rTo').value;
+  if (!f || !t) { toast('দুটো তারিখই দিন'); return; }
+  RMODE = 'range'; RFROM = f <= t ? f : t; RTO = f <= t ? t : f; render();
+};
+ACT.repPrint = () => {
+  $$('#main details').forEach(x => x.open = true);
+  const old = document.title;
+  document.title = 'জীবনখাতা রিপোর্ট ' + (RMODE === 'range' ? RFROM + ' থেকে ' + RTO : RMODE === 'year' ? RY : RM);
+  addEventListener('afterprint', () => { document.title = old; }, {once: true});
+  setTimeout(() => window.print(), 50);
+};
 ACT.repMonth = d => { RM = +d.d ? shiftYM(RM, +d.d) : curYM(); render(); };
 ACT.repMode = d => { RMODE = d.v; render(); };
 ACT.repYear = d => { RY = String(+RY + +d.d); render(); };
@@ -105,32 +120,50 @@ function wasteCompare(w) {
 V.reports = {
   render() {
     let from, to, title, prev;
-    if (RMODE === 'year') { from = RY + '-01-01'; to = RY + '-12-31'; title = bn(RY) + ' সাল'; prev = periodStats((+RY - 1) + '-01-01', (+RY - 1) + '-12-31'); }
+    if (RMODE === 'range') { from = RFROM; to = RTO; const n = rangeDays(); title = dateBn(from) + ' থেকে ' + dateBn(to) + ' (' + bn(n) + ' দিন)'; prev = periodStats(addDays(from, -n), addDays(from, -1)); }
+    else if (RMODE === 'year') { from = RY + '-01-01'; to = RY + '-12-31'; title = bn(RY) + ' সাল'; prev = periodStats((+RY - 1) + '-01-01', (+RY - 1) + '-12-31'); }
     else { from = RM + '-01'; to = RM + '-' + pad(daysIn(RM)); title = monthName(RM); const pm = shiftYM(RM, -1); prev = periodStats(pm + '-01', pm + '-' + pad(daysIn(pm))); }
     const s = periodStats(from, to), ch = (a, b) => b ? `<span class="small ${a > b ? 'exp' : 'inc'}">${a >= b ? '▲' : '▼'} ${pct(Math.abs(a - b) / b * 100)}</span>` : '';
     const chI = (a, b) => b ? `<span class="small ${a >= b ? 'inc' : 'exp'}">${a >= b ? '▲' : '▼'} ${pct(Math.abs(a - b) / b * 100)}</span>` : '';
-    const months = RMODE === 'year' ? Array.from({length: 12}, (_, i) => RY + '-' + pad(i + 1)) : Array.from({length: 12}, (_, i) => shiftYM(RM, i - 11));
+    const months = RMODE === 'year' ? Array.from({length: 12}, (_, i) => RY + '-' + pad(i + 1)) : Array.from({length: 12}, (_, i) => shiftYM(RMODE === 'range' ? RTO.slice(0, 7) : RM, i - 11));
     const trend = months.map(m => ({l: MONTHS[+m.slice(5) - 1].slice(0, 3), t: monthName(m), a: incM(m), b: expM(m)}));
-    const projY = RMODE === 'month' ? s.waste * 12 : s.waste;
-    return `<div class="vhead"><div><h1>রিপোর্ট</h1><p class="muted">${title}</p></div><div class="acts"><span class="seg"><button class="sm ${RMODE === 'month' ? 'on' : ''}" data-act="repMode" data-v="month">মাসিক</button><button class="sm ${RMODE === 'year' ? 'on' : ''}" data-act="repMode" data-v="year">আমার বছর</button></span>
-      ${RMODE === 'year' ? `<span class="seg"><button class="line sm" data-act="repYear" data-d="-1">আগের বছর</button><button class="line sm" data-act="repYear" data-d="1">পরের বছর</button></span>` : monthNav(RM, 'repMonth')}
-      <button class="acc sm" data-act="aiInsight">AI পরামর্শ</button><button class="line sm" data-act="dlReport">রিপোর্ট ডাউনলোড</button></div></div>
+    const projY = RMODE === 'month' ? s.waste * 12 : RMODE === 'range' ? s.waste * 365 / rangeDays() : s.waste;
+    return `<div class="vhead"><div><h1>রিপোর্ট</h1><p class="muted">${title}</p></div><div class="acts"><span class="seg"><button class="sm ${RMODE === 'month' ? 'on' : ''}" data-act="repMode" data-v="month">মাসিক</button><button class="sm ${RMODE === 'year' ? 'on' : ''}" data-act="repMode" data-v="year">আমার বছর</button><button class="sm ${RMODE === 'range' ? 'on' : ''}" data-act="repMode" data-v="range">যেকোনো সময়</button></span>
+      ${RMODE === 'range' ? '' : RMODE === 'year' ? `<span class="seg"><button class="line sm" data-act="repYear" data-d="-1">আগের বছর</button><button class="line sm" data-act="repYear" data-d="1">পরের বছর</button></span>` : monthNav(RM, 'repMonth')}
+      <button class="acc sm" data-act="aiInsight">AI পরামর্শ</button><button class="acc sm" data-act="repPrint">প্রিন্ট / PDF</button><button class="line sm" data-act="dlReport">HTML ডাউনলোড</button></div></div>
+    ${RMODE === 'range' ? `<div class="card noprint" style="margin-bottom:20px"><h3>কত দিনের রিপোর্ট?</h3><div class="qa" style="margin:10px 0">${RPRESETS.map(([n, l]) => `<button class="${rangeDays() === n && RTO === today() ? '' : 'line '}sm" data-act="repPreset" data-n="${n}">${l}</button>`).join('')}</div>
+      <div class="fgrid"><div><label for="rFrom">শুরুর তারিখ</label><input type="date" id="rFrom" value="${RFROM}"></div><div><label for="rTo">শেষের তারিখ</label><input type="date" id="rTo" value="${RTO}"></div><div style="align-self:end"><button data-act="repRange">দেখান</button></div></div></div>` : ''}
+    <div class="printonly"><h2>জীবনখাতা রিপোর্ট</h2><p>${esc(S.settings.name || '')}${S.settings.name ? ' · ' : ''}সময়: ${title} · তৈরি: ${dateBn(today())}, ${bn(nowTime())}</p></div>
     ${RMODE === 'year' ? `<div class="card ink" style="margin-bottom:20px"><h2 style="color:var(--acc)">${bn(RY)}: আপনার বছর এক নজরে</h2><p style="font-size:18px;margin-top:8px">আয় ${money(s.inc)}, খরচ ${money(s.exp)}, সঞ্চয় <b>${money(s.inc - s.exp)}</b>। ${bn(s.tasksDone)}টি কাজ শেষ করেছেন, ফোকাসে কাটিয়েছেন ${hrs(s.focus)}। ${s.habRate != null ? 'অভ্যাস পূরণের হার ' + pct(s.habRate) + '।' : ''} ${s.mood ? 'গড় মুড ' + bn(s.mood.toFixed(1)) + '/৫।' : ''} সবচেয়ে বেশি খরচ ${s.cats[0] ? esc(s.cats[0].l) + ' খাতে' : '—'}। ${bn(s.nsd)} দিন একটাকাও খরচ করেননি।</p></div>` : ''}
     <div class="kpis"><div class="kpi"><div class="l">আয়</div><div class="v num inc">${money(s.inc)}</div>${chI(s.inc, prev.inc)}</div><div class="kpi"><div class="l">ব্যয়</div><div class="v num exp">${money(s.exp)}</div>${ch(s.exp, prev.exp)}</div><div class="kpi hi"><div class="l">সঞ্চয়ের হার</div><div class="v">${s.inc ? pct((s.inc - s.exp) / s.inc * 100) : '—'}</div></div><div class="kpi"><div class="l">অপচয়</div><div class="v num exp">${money(s.waste)}</div>${ch(s.waste, prev.waste)}</div></div>
     <div class="grid two">
       <div class="card"><h3>আয় বনাম ব্যয় (১২ মাস)</h3>${cols(trend, ['a', 'b'], '<span class="inc">■</span> আয় &nbsp; <span class="exp">■</span> ব্যয়')}</div>
       <div class="card"><h3>খাত অনুযায়ী খরচ</h3>${bars(s.cats.slice(0, 10))}</div>
       <div class="card"><h3>প্রয়োজন, চাহিদা, অপচয়</h3>${bars([{l: 'প্রয়োজন', v: s.need, c: 'var(--ink)'}, {l: 'চাহিদা', v: s.want, c: 'var(--warn)'}, {l: 'অপচয়', v: s.waste, c: 'var(--exp)'}])}
-        <p style="margin-top:10px">${RMODE === 'month' ? `এভাবে চললে বছরে অপচয় হবে <b class="exp">${money(projY)}</b>।` : `এই বছরে মোট অপচয় <b class="exp">${money(projY)}</b>।`}</p>${wasteCompare(s.waste)}<p class="small muted">নো-স্পেন্ড দিন: ${bn(s.nsd)}</p></div>
+        <p style="margin-top:10px">${RMODE !== 'year' ? `এভাবে চললে বছরে অপচয় হবে <b class="exp">${money(projY)}</b>।` : `এই বছরে মোট অপচয় <b class="exp">${money(projY)}</b>।`}</p>${wasteCompare(s.waste)}<p class="small muted">নো-স্পেন্ড দিন: ${bn(s.nsd)}</p></div>
       <div class="card"><h3>সবচেয়ে বড় ৫টি খরচ</h3>${s.big.map(t => `<div class="row"><span class="grow"><b>${esc(catName(t.cat))}</b><br><span class="small muted">${dateBn(t.date)}${t.note ? ' · ' + esc(t.note) : ''}</span></span><b class="num">${money(bdt(t))}</b></div>`).join('') || '<p class="muted">কিছু নেই</p>'}</div>
       <div class="card"><h3>সময় কোথায় গেল</h3>${bars(Object.entries(s.tm).map(([k, v]) => ({l: tcat(k)?.name || '?', v, c: tcat(k)?.color, dot: 1})).sort((a, b) => b.v - a.v).slice(0, 8), hrs)}<p class="small" style="margin-top:8px">উৎপাদনশীল ${hrs(s.ps.p)} · অপচয় ${hrs(s.ps.w)} · স্কোর ${s.ps.score == null ? '—' : pct(s.ps.score)}</p></div>
       <div class="card"><h3>জীবন</h3><div class="brow"><span>কাজ শেষ</span><span></span><b>${bn(s.tasksDone)}টি</b></div><div class="brow"><span>ফোকাস</span><span></span><b>${hrs(s.focus)}</b></div><div class="brow"><span>অভ্যাস পূরণ</span><span></span><b>${s.habRate == null ? '—' : pct(s.habRate)}</b></div><div class="brow"><span>গড় মুড</span><span></span><b>${s.mood ? bn(s.mood.toFixed(1)) + '/৫' : '—'}</b></div><div class="brow"><span>লেনদেন</span><span></span><b>${bn(s.txCount)}টি</b></div></div>
     </div>
-    <div class="section card plane" id="aiBox"><h2>প্রশ্ন করুন</h2><p class="muted small">যেমন: "গত মাসে যাতায়াতে কত গেছে?" অথবা "কোথায় খরচ কমাতে পারি?" উত্তর দেবে Claude, আপনার হিসাবের সারাংশ দেখে।</p>
+    ${repDetails(from, to)}
+    <div class="section card plane noprint" id="aiBox"><h2>প্রশ্ন করুন</h2><p class="muted small">যেমন: "গত মাসে যাতায়াতে কত গেছে?" অথবা "কোথায় খরচ কমাতে পারি?" উত্তর দেবে Claude, আপনার হিসাবের সারাংশ দেখে।</p>
       <form id="aiF" style="display:flex;gap:8px;margin-top:8px"><input id="aiQ" placeholder="আপনার প্রশ্ন" aria-label="প্রশ্ন"><button type="submit" class="acc">জিজ্ঞাসা</button></form><div id="aiOut" style="margin-top:12px"></div></div>`;
   },
   after() { const f = $('#aiF'); if (f) f.onsubmit = e => { e.preventDefault(); const q = $('#aiQ').value.trim(); if (q) askAI(q); }; }
 };
+
+/* রিপোর্টে লেনদেনের তালিকা, অ্যাকাউন্ট আর ধার-দেনা */
+function repDetails(from, to) {
+  const tx = S.tx.filter(t => t.date >= from && t.date <= to).sort((a, b) => (a.date + (a.time || '')).localeCompare(b.date + (b.time || '')));
+  const sign = t => t.kind === 'inc' || t.kind === 'in' ? 'inc' : t.kind === 'tr' ? '' : 'exp';
+  const rows = tx.map(t => `<tr><td>${dateBn(t.date)}</td><td>${esc(TX_KIND[t.kind] || '')}</td><td>${t.kind === 'exp' || t.kind === 'inc' ? esc(catName(t.cat)) : ''}</td><td>${esc(acc(t.acc)?.name || '')}${t.kind === 'tr' && t.to ? ' → ' + esc(acc(t.to)?.name || '') : ''}</td><td>${esc(t.note || '')}</td><td class="num ${sign(t)}" style="text-align:right">${money(+t.amt, sym(t.acc))}</td></tr>`).join('');
+  const debts = S.debt.filter(d => debtLeft(d) > 0);
+  return `<div class="section"><h2>অ্যাকাউন্ট ও ধার-দেনা (আজকের অবস্থা)</h2><div class="grid two">
+    <div class="card"><h3>অ্যাকাউন্টে আছে</h3>${S.acc.map(a => `<div class="brow"><span>${esc(a.name)}</span><span></span><b class="num">${money(accBal(a), a.sym)}</b></div>`).join('')}</div>
+    <div class="card"><h3>ধার-দেনা বাকি</h3>${debts.length ? debts.map(d => `<div class="brow"><span>${esc(d.who)}</span><span class="small muted">${d.dir === 'lent' ? 'পাবো' : 'দেবো'}</span><b class="num ${d.dir === 'lent' ? 'inc' : 'exp'}">${money(debtLeft(d))}</b></div>`).join('') : '<p class="muted">কোনো বাকি নেই</p>'}</div>
+  </div></div>
+  <details class="section reptx" ${tx.length <= 40 ? 'open' : ''}><summary><b>সব লেনদেন (${bn(tx.length)}টি)</b></summary>${tx.length ? `<div style="overflow-x:auto"><table class="rtable"><thead><tr><th>তারিখ</th><th>ধরন</th><th>ক্যাটাগরি</th><th>অ্যাকাউন্ট</th><th>নোট</th><th style="text-align:right">পরিমাণ</th></tr></thead><tbody>${rows}</tbody></table></div>` : '<p class="muted">এই সময়ে কোনো লেনদেন নেই</p>'}</details>`;
+}
 
 /* AI: Claude-কে সারাংশ পাঠিয়ে পরামর্শ */
 function aiSummary() {

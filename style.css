@@ -161,3 +161,25 @@ details summary{cursor:pointer;font-weight:600;padding:8px 0}
 @media(max-width:600px){table{font-size:13px}.stack thead{display:none}.stack tr{display:grid;padding-block:10px;border-bottom:1px solid var(--line)}.stack td{display:flow-root;border:0;padding:3px 0;padding-inline-start:8em;text-align:start}.stack td::before{content:attr(data-l);float:inline-start;width:7.5em;margin-inline-start:-8em;white-space:normal;color:var(--muted)}.stack td:empty{display:none}.brow{grid-template-columns:minmax(0,7em) minmax(0,1fr) auto}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 #lock .login input{font-size:16px;letter-spacing:normal;text-align:left}
+
+/* রিপোর্টের লেনদেন-তালিকা */
+.rtable{width:100%;border-collapse:collapse;font-size:14px}
+.rtable th,.rtable td{padding:6px 8px;border-bottom:1px solid var(--line,#ddd);text-align:left;vertical-align:top}
+.rtable th{font-weight:600}
+.printonly{display:none}
+/* প্রিন্ট / PDF */
+@media print{
+  :root{color-scheme:light}
+  html,body{background:#fff!important;color:#000!important}
+  #top,#side,#bottom,#fab,#toast,#modal,#lock,.noprint,button,.acts,.vhead,form,#aiBox{display:none!important}
+  #shell,#main{display:block!important;margin:0!important;padding:0!important;max-width:none!important}
+  .printonly{display:block;margin-bottom:14px;border-bottom:2px solid #000;padding-bottom:8px}
+  .card,.kpi,.section{break-inside:avoid;background:#fff!important;color:#000!important;box-shadow:none!important}
+  .card.ink,.kpi.hi{border:2px solid #000!important}
+  .card.ink *,.kpi.hi *{color:#000!important}
+  .reptx{break-inside:auto}
+  .rtable tr{break-inside:avoid}
+  .grid.two{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+  body *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  @page{size:A4;margin:14mm}
+}
