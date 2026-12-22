@@ -50,11 +50,17 @@ python3 -m http.server 8000
 
 পিন চালু থাকলে ডেটা ব্রাউজারেই এনক্রিপ্ট হয়ে তারপর Supabase-এ যায়, তাই সার্ভারে শুধু এলোমেলো লেখা থাকে।
 
-### ছবি থেকে হিসাব (AI)
+### ছবি থেকে হিসাব
 
-সাধারণ লেখা (`বাজার ১২০০`) ফোনেই পড়া হয়, AI লাগে না। ছবি পড়াতে একবার এগুলো করতে হয়:
+ফ্রিতে, কিছু না বসিয়েই চলে:
 
-1. [platform.claude.com](https://platform.claude.com)-এ অ্যাকাউন্ট খুলে credit কিনুন, একটা **API key** বানান। এটা Claude অ্যাপের সাবস্ক্রিপশন থেকে আলাদা।
+- **লেখা** (`বাজার ১২০০`, WhatsApp বা bKash মেসেজ পেস্ট): ফোনেই পড়া হয়।
+- **স্ক্রিনশট ও ছাপা মেমো:** ফোনেই [Tesseract.js](https://github.com/naptha/tesseract.js) দিয়ে পড়া হয়, ছবি কোথাও যায় না। প্রথমবার প্রায় ১০ MB নামে।
+- **হাতের লেখা:** অ্যাপের দেওয়া নির্দেশ আর ছবি Claude অ্যাপে দিয়ে উত্তরটা পেস্ট করতে হয়।
+
+ইচ্ছা হলে AI-ও বসানো যায় (টাকা লাগে)। বসালে ছবি আগে AI পড়ে, না পারলে ফোনে পড়া হয়:
+
+1. [platform.claude.com](https://platform.claude.com)-এ অ্যাকাউন্ট খুলে credit কিনুন, একটা **API key** বানান। Max, Ultra ও Team প্ল্যানে মাসিক API credit থাকে, Free ও Pro-তে নেই।
 2. Supabase → **Edge Functions → Deploy a new function → Via Editor**। নাম দিন `jk-ai`, আগের লেখা মুছে `supabase/functions/jk-ai/index.ts`-এর পুরো লেখা পেস্ট করে **Deploy function** চাপুন।
 3. **Edge Functions → Secrets**-এ দুটো যোগ করুন: `ANTHROPIC_API_KEY` (আপনার key) আর `ALLOWED_EMAIL` (জীবনখাতায় যে ইমেইলে লগইন করেন)। তালিকার বাইরের কেউ ফাংশনটা চালাতে পারে না।
 4. ইচ্ছা হলে `AI_MODEL` দিয়ে মডেল বদলানো যায়। না দিলে `claude-opus-5-6`।
