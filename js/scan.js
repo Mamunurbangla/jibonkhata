@@ -10,7 +10,7 @@ const rx = (s, f = '') => new RegExp(NF(s), f);
 const scanNew = to => ({to, imgs: [], text: '', rows: null, unread: [], stated: null, busy: false, err: '', acc: '', free: false, note: '', extra: []});
 let SCAN = scanNew('me');
 const SCAN_KINDS = [['exp', 'ব্যয়'], ['inc', 'আয়'], ['borrowed', 'ধার নিলাম'], ['lent', 'ধার দিলাম'], ['repaid', 'ধার শোধ করলাম'], ['got_back', 'ধার ফেরত পেলাম']];
-const SCAN_FKINDS = [['exp', 'খরচ (বিল)'], ['inc', 'প্রাপ্তি']];
+const SCAN_FKINDS = [['exp', 'খরচ'], ['inc', 'প্রাপ্তি']];
 const scanCats = kind => S.cat.filter(c => c.kind === kind);
 const scanHeads = () => { if (!S.fhead.length) seedHeads(); return [...S.fhead].sort((a, b) => (a.ord ?? 99) - (b.ord ?? 99)); };
 
@@ -315,7 +315,7 @@ function scanSum() {
 }
 function scanReview() {
   const fund = SCAN.to === 'fund', opt = (a, v) => a.map(o => `<option value="${esc(o[0])}"${o[0] === v ? ' selected' : ''}>${esc(o[1])}</option>`).join('');
-  const catO = r => fund ? (r.kind === 'exp' ? [['', 'খাত বাছুন'], ...scanHeads().map(h => [h.id, h.name])] : FUND_IN) : catOpts(r.kind);
+  const catO = r => fund ? (r.kind === 'exp' ? [['', 'খাত (পরে বাছলেও হবে)'], ...scanHeads().map(h => [h.id, h.name])] : FUND_IN) : catOpts(r.kind);
   const row = (r, i) => { const loan = !fund && r.kind !== 'exp' && r.kind !== 'inc'; return `<div class="srw ${r.on ? '' : 'off'}" data-i="${i}">
     <input type="checkbox" data-f="on" aria-label="নেব"${r.on ? ' checked' : ''}><input data-f="title" value="${esc(r.title)}" aria-label="কী বাবদ" placeholder="কী বাবদ"><input data-f="amt" class="num" inputmode="decimal" value="${r.amt ? esc(bn(r.amt)) : ''}" placeholder="টাকা" aria-label="টাকা">
     <div class="sub"><select data-f="kind" aria-label="ধরন">${opt(fund ? SCAN_FKINDS : SCAN_KINDS, r.kind)}</select>${loan ? `<input data-f="who" value="${esc(r.who)}" placeholder="কার সাথে" aria-label="কার সাথে">` : `<select data-f="cat" aria-label="খাত">${opt(catO(r), r.cat)}</select>`}<input type="date" data-f="date" value="${esc(r.date)}" aria-label="তারিখ">${fund && r.kind === 'exp' ? `<input data-f="vendor" value="${esc(r.vendor)}" placeholder="দোকান" aria-label="দোকান">` : ''}${fund ? `<input data-f="vch" value="${esc(r.vch)}" placeholder="ভাউচার নং" aria-label="ভাউচার নম্বর">` : ''}</div>
@@ -346,10 +346,10 @@ function scanReview() {
 /* ----- সংরক্ষণ ----- */
 ACT.scanSave = () => {
   const on = SCAN.rows.filter(r => r.on), fund = SCAN.to === 'fund'; if (!on.length) return;
-  const bad = on.find(r => !(r.amt > 0) || !r.date || (!fund && !['exp', 'inc'].includes(r.kind) && !r.who.trim()) || (fund && r.kind === 'exp' && (!r.cat || !r.title.trim())));
+  const bad = on.find(r => !(r.amt > 0) || !r.date || (!fund && !['exp', 'inc'].includes(r.kind) && !r.who.trim()) || (fund && r.kind === 'exp' && !r.title.trim()));
   if (bad) {
     const el = document.querySelector(`#scanRows [data-i="${SCAN.rows.indexOf(bad)}"]`); el.scrollIntoView({block: 'center'});
-    toast(!(bad.amt > 0) ? 'টাকার পরিমাণ ঠিক করুন' : !bad.date ? 'তারিখ দিন' : fund ? (!bad.cat ? 'খরচের খাত বাছুন' : 'কী কেনা হলো লিখুন') : 'কার সাথে ধার, নামটা লিখুন'); return;
+    toast(!(bad.amt > 0) ? 'টাকার পরিমাণ ঠিক করুন' : !bad.date ? 'তারিখ দিন' : fund ? 'কী খরচ হলো লিখুন' : 'কার সাথে ধার, নামটা লিখুন'); return;
   }
   if (!fund && !acc(SCAN.acc)) { toast('আগে একটি অ্যাকাউন্ট যোগ করুন'); return; }
   const time = nowTime();
@@ -357,7 +357,7 @@ ACT.scanSave = () => {
     const title = r.title.trim(), who = r.who.trim();
     if (fund) {
       if (r.kind === 'inc') save('ftx', {kind: 'in', src: r.cat || 'other', amt: r.amt, date: r.date, ref: r.vch, note: title});
-      else { const h = fhead(r.cat); save('ftx', {kind: 'exp', head: h.id, desc: title, vendor: r.vendor, amt: r.amt, date: r.date, incl: true, vat: +h.vat || 0, it: +h.it || 0, vchNo: r.vch, src: 'fund', reimb: false, vch: false, vatDep: false, vatCh: '', itDep: false, itCh: '', note: ''}); }
+      else save('ftx', {kind: 'exp', tax: false, head: r.cat || '', desc: title, vendor: r.vendor, amt: r.amt, date: r.date, incl: true, vat: 0, it: 0, vchNo: r.vch, src: 'fund', reimb: false, vch: false, vatDep: false, vatCh: '', itDep: false, itCh: '', note: ''}); // ভ্যাট-আয়কর পরে, বিল করার সময়
       continue;
     }
     const t = {kind: scanTxKind(r.kind), amt: r.amt, acc: SCAN.acc, date: r.date, time, note: title, tags: []};
